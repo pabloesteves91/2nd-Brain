@@ -11,7 +11,7 @@ import { settings, setSetting, DEFAULTS, SYNC_KEYS } from './settings.js';
 
 const V = '10.12.2';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
-const NOTE_FIELDS = ['id', 'text', 'images', 'created_at', 'updated_at', 'day', 'category', 'pinned', 'status', 'sort_order', 'deleted', 'tags', 'remind_at', 'edited_day', 'shared_id'];
+const NOTE_FIELDS = ['id', 'text', 'images', 'created_at', 'updated_at', 'day', 'category', 'pinned', 'status', 'sort_order', 'deleted', 'tags', 'remind_at', 'edited_day', 'shared_id', 'marks'];
 
 export const syncEnabled = !!FIREBASE_CONFIG;
 
@@ -238,6 +238,7 @@ async function push(uid) {
     const batch = F.writeBatch(fs);
     for (const n of dirty.slice(i, i + 400)) {
       const row = Object.fromEntries(NOTE_FIELDS.map(k => [k, n[k] ?? null]));
+      row.marks = n.marks?.length ? JSON.stringify(n.marks) : null; // Firestore kann keine verschachtelten Listen
       batch.set(F.doc(fs, 'users', uid, 'notes', n.id), { ...row, server_updated_at: F.serverTimestamp() });
     }
     await batch.commit();
@@ -318,6 +319,7 @@ async function pull(uid) {
     const local = await db.get('notes', d.id);
     if (local?.dirty && local.updated_at >= remote.updated_at) continue; // lokal neuer
     if (!local || remote.updated_at > local.updated_at || (!local.dirty && remote.updated_at !== local.updated_at)) {
+      try { remote.marks = remote.marks ? JSON.parse(remote.marks) : []; } catch { remote.marks = []; }
       await db.put('notes', { ...remote, images: remote.images || [], tags: remote.tags || extractTags(remote.text || ''), dirty: false });
       pulled.push(remote);
       changed = true;

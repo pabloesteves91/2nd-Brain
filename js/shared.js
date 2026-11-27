@@ -6,17 +6,21 @@ import { applyTags } from './tags.js';
 import { toast } from './ui.js';
 import { t } from './i18n.js';
 import { settings } from './settings.js';
+import { shiftMarks } from './format.js';
 
 export const JOIN_PREFIX = 'j';
 let fbGet = null;          // () => Promise<{ auth, fs, F }> – von sync.js gesetzt
 let stopListen = null;
 const pushTimers = new Map();
 const leaving = new Set(); // selbst verlassen/beendet – Listener-„removed“ dafür ignorieren
+const creating = new Set(); // gerade angelegt, noch nicht auf dem Server
 
 export function initShared(getFirebase) { fbGet = getFirebase; }
 
 const key = line => line.replace(/^\s*[○✓]\s*/, '').trim(); // Todo-Punkt ohne Kreis/Haken
 const nowIso = () => new Date().toISOString();
+// Text von aussen ändern – eigene Formate (fett, Farbe …) mitschieben
+const setText = (note, text) => { note.marks = shiftMarks(note.marks, note.text, text); note.text = text; };
 const randomToken = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 16);
 
 // Zeilenweise zusammenführen: Änderungen von „local“ gegenüber „base“ auf „remote“ anwenden.
@@ -64,12 +68,14 @@ export async function createShared(note) {
   if (!sid) {
     const ref = F.doc(F.collection(fs, 'shared'));
     sid = ref.id;
+    creating.add(sid);
     // zuerst lokal verknüpfen – sonst legt der Live-Abgleich beim Anlegen eine zweite Notiz an
     note.shared_id = sid; note.shared_base = note.text; note.shared_owner = true; note.shared_count = 1;
     await saveNote(note);
     try {
       await F.setDoc(ref, { owner: uid, members: [uid], names: { [uid]: myEmail(auth) }, display: { [uid]: myName() }, invite: randomToken(), text: note.text, updated_at: nowIso(), updated_by: uid });
     } catch (err) { await detach(note); throw err; }
+    finally { creating.delete(sid); }
   }
   const snap = await F.getDoc(F.doc(fs, 'shared', sid));
   return `${JOIN_PREFIX}${sid}_${snap.data().invite}`;
@@ -95,10 +101,15 @@ export async function joinShared(code) {
 export async function leaveShared(note) {
   const { auth, fs, F } = await fbGet();
   const ref = F.doc(fs, 'shared', note.shared_id);
+  const uid = auth.currentUser.uid;
   leaving.add(note.shared_id);
-  // Beenden: zuerst als beendet markieren – so behalten die anderen ihre Kopie (statt „entfernt“ → gelöscht)
-  if (note.shared_owner) { await F.updateDoc(ref, { ended: true }); await F.deleteDoc(ref); }
-  else await F.updateDoc(ref, { members: F.arrayRemove(auth.currentUser.uid), [`names.${auth.currentUser.uid}`]: F.deleteField(), [`display.${auth.currentUser.uid}`]: F.deleteField() });
+  // Beenden: nur als beendet markieren (nicht löschen) – so sieht jedes Mitglied das sicher, auch später, und behält seine Kopie
+  if (note.shared_owner) await F.updateDoc(ref, { ended: true, text: '' });
+  else {
+    // zuerst im eigenen Bereich merken – das zweite eigene Gerät weiss dann: verlassen, nicht entfernt → Notiz behalten
+    await F.setDoc(F.doc(fs, 'users', uid, 'meta', 'shared'), { left: F.arrayUnion(note.shared_id) }, { merge: true });
+    await F.updateDoc(ref, { members: F.arrayRemove(uid), [`names.${uid}`]: F.deleteField(), [`display.${uid}`]: F.deleteField() });
+  }
   await detach(note);
 }
 
@@ -130,7 +141,7 @@ async function push(id) {
   if (merged === null) return detach(note);
   const fresh = await db.get('notes', id);
   fresh.shared_base = merged;
-  if (fresh.text === note.text && merged !== note.text) { fresh.text = merged; applyTags(fresh); }
+  if (fresh.text === note.text && merged !== note.text) { setText(fresh, merged); applyTags(fresh); }
   await saveNote(fresh);
   if (merged !== note.text) document.dispatchEvent(new CustomEvent('remote-changed'));
 }
@@ -150,10 +161,10 @@ async function applyRemote(sid, data) {
     note.text = data.text; note.shared_base = data.text;
   } else if (note.text === note.shared_base || note.shared_base == null) {
     if (note.text === data.text && note.shared_count === data.members.length) return;
-    note.text = data.text; note.shared_base = data.text;
+    setText(note, data.text); note.shared_base = data.text;
   } else {
     if (data.text === note.shared_base) return; // nur lokal geändert → pushShared kümmert sich
-    note.text = mergeLines(note.shared_base, note.text, data.text);
+    setText(note, mergeLines(note.shared_base, note.text, data.text));
     note.shared_base = data.text;
     pushShared(note);
   }
@@ -171,16 +182,33 @@ export async function startShared(uid) {
   if (!uid || !fbGet) return;
   const { fs, F } = await fbGet();
   const q = F.query(F.collection(fs, 'shared'), F.where('members', 'array-contains', uid));
+  let checked = false;
   stopListen = F.onSnapshot(q, async snap => {
     for (const ch of snap.docChanges()) {
-      if (ch.type === 'removed') {
-        if (leaving.has(ch.doc.id)) continue;
-        // vom Besitzer entfernt → Notiz verschwindet bei mir
-        const n = await noteForShared(ch.doc.id);
-        if (n) { n.deleted = true; n.shared_id = null; await saveNote(n); toast(t('Du wurdest aus einer gemeinsamen Notiz entfernt.')); document.dispatchEvent(new CustomEvent('remote-changed')); }
-      } else await applyRemote(ch.doc.id, ch.doc.data());
+      if (ch.type === 'removed') await gone(ch.doc.id);
+      else await applyRemote(ch.doc.id, ch.doc.data());
+    }
+    // Einmal pro Start, mit echtem Server-Stand: lokal noch verknüpfte Notizen, die fehlen (z. B. offline entfernt)
+    if (!checked && snap.metadata && !snap.metadata.fromCache) {
+      checked = true;
+      const ids = new Set(snap.docs.map(d => d.id));
+      for (const n of await listNotes()) if (n.shared_id && !ids.has(n.shared_id) && !creating.has(n.shared_id)) await gone(n.shared_id);
     }
   }, err => console.warn('Geteilte Notizen', err));
+
+  // Nicht mehr Mitglied: selbst verlassen (auch auf einem anderen eigenen Gerät) → behalten, sonst entfernt → löschen
+  async function gone(sid) {
+    if (leaving.has(sid)) return;
+    const n = await noteForShared(sid);
+    if (!n) return;
+    let left = false;
+    try { left = ((await F.getDoc(F.doc(fs, 'users', uid, 'meta', 'shared'))).data()?.left || []).includes(sid); }
+    catch { return; } // offline: lieber nichts tun als falsch löschen
+    leaving.add(sid);
+    if (left) { await detach(n); toast(t('Eine Notiz wird nicht mehr geteilt.')); }
+    else { n.deleted = true; n.shared_id = null; await saveNote(n); toast(t('Du wurdest aus einer gemeinsamen Notiz entfernt.')); }
+    document.dispatchEvent(new CustomEvent('remote-changed'));
+  }
 }
 
 export function stopShared() { stopListen?.(); stopListen = null; }

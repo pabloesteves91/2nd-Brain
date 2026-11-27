@@ -1,5 +1,7 @@
 // Mini-Helfer zum Bauen von DOM ohne innerHTML (kein XSS über Notiztext).
 import { t, locale } from './i18n.js';
+import { richNodes, shiftMarks } from './format.js';
+import { saveNote } from './db.js';
 export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -69,7 +71,7 @@ export function toast(text, actionLabel, onAction, onExpire) {
 
 // Nur die oberste Ebene ist für VoiceOver/Tastatur erreichbar, alles dahinter ist inert.
 // Nach jedem Öffnen/Schliessen einer Ebene aufrufen.
-const LAYERS = ['#lock:not([hidden])', '.confirm', '.onboarding', '.imgview', '#overlay:not([hidden])'];
+const LAYERS = ['#lock:not([hidden])', '.confirm', '.onboarding', '.imgview', '.draw', '#overlay:not([hidden])'];
 export function updateInert() {
   const top = LAYERS.map(s => [...document.querySelectorAll(s)].pop()).find(Boolean); // zuletzt geöffnetes Fenster liegt oben
   for (const el of document.body.children) el.inert = !!top && el !== top && !el.classList.contains('toast') && !el.classList.contains('pick');
@@ -222,15 +224,30 @@ export function viewImage(src, onDelete) {
 
 const TODO = /^(\s*)([○✓]) ?(.*)$/;
 
+// Karte einer gespeicherten Notiz: Text gekürzt, Formate passend verschoben; rerender nach Abhaken.
+export function cardBody(n, rerender) {
+  const text = n.text.trim(), lead = n.text.length - n.text.trimStart().length;
+  const marks = (n.marks || []).map(([s, e, k]) => [s - lead, e - lead, k]);
+  return noteBody(text, async next => {
+    n.marks = shiftMarks(n.marks, n.text, next);
+    n.text = next;
+    await saveNote(n);
+    rerender();
+  }, marks);
+}
+
 // Notiztext für Karten: Zeilen mit ○/✓ als antippbare Kästchen; save(text) speichert den geänderten Text.
-export function noteBody(text, save) {
+// marks: Formate (fett, Farbe …) bezogen auf den ganzen Notiztext, siehe format.js
+export function noteBody(text, save, marks) {
   const lines = text.split('\n');
-  if (!lines.some(l => TODO.test(l))) return linkify(text);
+  const rich = (s, offset) => (marks?.length ? richNodes(s, marks, { offset, wrap: linkify }) : linkify(s));
+  if (!lines.some(l => TODO.test(l))) return rich(text, 0);
+  const starts = lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0));
   const todos = lines.filter(l => TODO.test(l));
   const done = todos.filter(l => TODO.exec(l)[2] === '✓').length;
   const out = lines.map((line, i) => {
     const m = TODO.exec(line);
-    if (!m) return h('div', { class: 'line' }, line ? linkify(line) : '\u00a0');
+    if (!m) return h('div', { class: 'line' }, line ? rich(line, starts[i]) : '\u00a0');
     const isDone = m[2] === '✓';
     return h('div', { class: 'todo' + (isDone ? ' done' : '') },
       h('button', {
@@ -241,7 +258,7 @@ export function noteBody(text, save) {
           save(lines.join('\n'));
         },
       }, isDone ? '✓' : ''),
-      h('span', {}, linkify(m[3])));
+      h('span', {}, rich(m[3], starts[i] + line.length - m[3].length)));
   });
   if (todos.length > 1) out.push(h('div', { class: 'todo-count' }, t('{d}/{n} erledigt', { d: done, n: todos.length })));
   return out;

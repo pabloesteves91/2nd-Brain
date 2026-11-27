@@ -6,6 +6,11 @@ import { t } from './i18n.js';
 import { isAndroid } from './native.js';
 
 const WHATS_NEW = {
+  '2.6': [
+    'Zeichnen: „bild ▾“ → „Zeichnen“ – mit Radierer und Rückgängig',
+    'Text markieren → fett, kursiv, unterstrichen, durchgestrichen oder farbig',
+    'Gemeinsame Notizen: Beenden und Verlassen behalten deine Kopie zuverlässig',
+  ],
   '2.5': [
     'Plus: Notizen gemeinsam bearbeiten – Teilen → „Gemeinsam bearbeiten“ und Einladungslink senden',
     'Änderungen der anderen erscheinen sofort',

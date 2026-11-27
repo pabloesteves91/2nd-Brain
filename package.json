@@ -11,7 +11,9 @@
     "serve": "python3 -m http.server 8000",
     "sync:android": "npm run build && npx cap sync android",
     "android": "npm run build && npx cap sync android && npx cap open android",
-    "ios:files": "node scripts/ios-files.mjs"
+    "ios:files": "node scripts/ios-files.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:rules": "cd tests/rules && npm install --no-audit --no-fund && npx firebase emulators:exec --only firestore --project demo-2ndbrain \"node rules.test.mjs ../../firestore.rules\""
   },
   "dependencies": {
     "@capacitor-community/apple-sign-in": "7.1.0",

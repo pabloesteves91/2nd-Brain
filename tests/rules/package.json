@@ -1,0 +1,11 @@
+{
+  "name": "2nd-brain-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Prüft firestore.rules im Firebase-Emulator (braucht Java). Start: npm run test:rules im Projektordner.",
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0",
+    "firebase-tools": "^14.27.0"
+  }
+}

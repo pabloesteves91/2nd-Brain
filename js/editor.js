@@ -5,6 +5,8 @@ import { applyTags } from './tags.js';
 import { tap, canUseCamera, cameraPhotos, startDictation, stopDictation, endDictationListeners } from './native.js';
 import { continueList, initSuggest } from './compose.js';
 import { t as tr, locale } from './i18n.js';
+import { applyMark, shiftMarks, marksIn, richNodes, COLORS } from './format.js';
+import { openDraw } from './draw.js';
 
 const ta = () => document.getElementById('note');
 const thumbsEl = () => document.getElementById('thumbs');
@@ -12,6 +14,7 @@ const thumbsEl = () => document.getElementById('thumbs');
 let current = null;   // die Notiz, die gerade im Editor ist
 let timer = null;
 let typingTimer = null;
+let lastText = '';    // Text vor der letzten Eingabe – zum Mitschieben der Formate
 
 export function autosize() {
   const t = ta();
@@ -21,6 +24,7 @@ export function autosize() {
   t.style.height = `${t.scrollHeight}px`;
   if (editor) editor.scrollTop = keep;
   renderLinks();
+  renderFmt();
 }
 
 // Links im Text als antippbare Zeile unter dem Schreibfeld
@@ -42,6 +46,8 @@ export function initEditor() {
   window.addEventListener('resize', autosize);
   window.visualViewport?.addEventListener('resize', () => { if (document.activeElement === t) keepCaretVisible(); }); // Tastatur geht auf
   t.addEventListener('input', () => {
+    if (current?.marks?.length) { current.marks = shiftMarks(current.marks, lastText, t.value); current.dirtyLocal = true; }
+    lastText = t.value;
     autosize();
     keepCaretVisible();
     document.body.classList.add('typing');
@@ -63,10 +69,10 @@ export function initEditor() {
   // iPhone/iPad-App: eigene Auswahl, damit Kamera-Fotos auch in der Mediathek gespeichert werden
   const fileBtn = document.querySelector('label[for=file]');
   fileBtn.addEventListener('click', e => {
-    if (!canUseCamera()) return;
     e.preventDefault();
     pickSource(fileBtn);
   });
+  initFormatBar(t);
 
   t.addEventListener('click', () => toggleAtCaret(t));
 
@@ -118,9 +124,12 @@ export async function takePhoto() {
   else document.getElementById('file').click();
 }
 
+// „bild ▾“: Foto (App: Kamera/Mediathek, sonst Dateiauswahl) oder Zeichnen
 function pickSource(anchor) {
   const take = fromLibrary => () => fromCamera(fromLibrary);
-  popMenu(anchor, [[tr('Foto aufnehmen'), take(false)], [tr('Aus Mediathek'), take(true)]]);
+  const photo = canUseCamera() ? [[tr('Foto aufnehmen'), take(false)], [tr('Aus Mediathek'), take(true)]]
+    : [[tr('Bild wählen'), () => document.getElementById('file').click()]];
+  popMenu(anchor, [...photo, [tr('Zeichnen'), () => { ta().blur(); openDraw(file => addImages([file])); }]]);
 }
 
 export async function addImages(files) {
@@ -279,6 +288,7 @@ export async function startFresh({ focus = true } = {}) {
   await flush();
   current = null;
   ta().value = '';
+  lastText = ta().value;
   autosize();
   thumbsEl().replaceChildren();
   if (focus) focusEditor();
@@ -291,6 +301,7 @@ export async function openNote(id) {
   if (!note) return;
   current = note;
   ta().value = note.text;
+  lastText = ta().value;
   autosize();
   await renderThumbs();
   focusEditor(true);
@@ -316,6 +327,7 @@ export async function refreshCurrent() {
   if (fresh.updated_at > current.updated_at) {
     current = fresh;
     ta().value = fresh.text;
+    lastText = ta().value;
     autosize();
     renderThumbs();
   }
@@ -381,12 +393,14 @@ export function cancelDictation() {
 
 // ---------- Schreibstelle sichtbar halten ----------
 // Lange Notiz: beim Schreiben am Ende die neue Zeile nicht unter Tastatur oder Menü verschwinden lassen.
-function caretTop(t) {
+const MIRROR_PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderLeftWidth', 'boxSizing', 'wordSpacing', 'tabSize'];
+
+function caretTop(t, idx = t.selectionEnd) {
   const m = document.createElement('div');
   const cs = getComputedStyle(t);
-  for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderLeftWidth', 'boxSizing', 'wordSpacing', 'tabSize']) m.style[p] = cs[p];
+  for (const p of MIRROR_PROPS) m.style[p] = cs[p];
   Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: `${t.clientWidth}px`, top: '0', left: '-9999px' });
-  m.textContent = t.value.slice(0, t.selectionEnd);
+  m.textContent = t.value.slice(0, idx);
   const mark = document.createElement('span');
   mark.textContent = '\u200b';
   m.append(mark);
@@ -406,4 +420,81 @@ export function keepCaretVisible() {
   const limit = Math.min(viewBottom, menu && menu.top > 0 && menu.top < viewBottom ? menu.top : viewBottom) - 16;
   const y = caretTop(t);
   if (y > limit) editor.scrollTop += y - limit;
+}
+
+// ---------- Formate (fett, kursiv, …) ----------
+// Die Textarea bleibt; formatierte Notizen zeigen den Text in einer Spiegel-Ebene dahinter (#note-fmt),
+// die Textarea-Schrift ist dann durchsichtig – Cursor, Markieren, Tastatur bleiben die der Textarea.
+function renderFmt() {
+  const t = ta(), el = document.getElementById('note-fmt');
+  if (!el) return;
+  const marks = current?.marks || [];
+  t.classList.toggle('rich', marks.length > 0);
+  if (!marks.length) { el.replaceChildren(); el.hidden = true; return; }
+  const cs = getComputedStyle(t);
+  for (const p of MIRROR_PROPS) el.style[p] = cs[p];
+  Object.assign(el.style, { top: `${t.offsetTop}px`, left: `${t.offsetLeft}px`, width: `${t.offsetWidth}px`, height: `${t.offsetHeight}px` });
+  el.hidden = false;
+  el.replaceChildren(...richNodes(t.value, marks, { editor: true }), '​');
+}
+
+const FMT_BUTTONS = [['n', 'Aa', 'Normal'], ['b', 'B', 'Fett'], ['i', 'I', 'Kursiv'], ['u', 'U', 'Unterstrichen'], ['s', 'S', 'Durchgestrichen']];
+const COLOR_NAMES = { c: 'Standardfarbe', grau: 'Grau', rot: 'Rot', orange: 'Orange', gruen: 'Grün', blau: 'Blau', lila: 'Lila' };
+
+function initFormatBar(t) {
+  let bar = null, showTimer = 0;
+  const hide = () => { bar?.remove(); bar = null; };
+  const sel = () => [t.selectionStart, t.selectionEnd];
+
+  const apply = typ => {
+    const [s, e] = sel();
+    if (s === e) return;
+    if (!current) current = newNote();
+    current.marks = applyMark(current.marks, t.value.length, s, e, typ);
+    current.dirtyLocal = true;
+    renderFmt();
+    clearTimeout(timer); timer = setTimeout(save, 400);
+    t.setSelectionRange(s, e);
+    tap();
+    show();
+  };
+  // Tippen auf einen Knopf darf die Markierung und die Tastatur nicht wegnehmen
+  const btn = (cls, label, aria, typ, on) => {
+    const b = h('button', { type: 'button', class: cls + (on ? ' on' : ''), 'aria-label': tr(aria), 'aria-pressed': String(!!on), onclick: e => { if (e.detail === 0) apply(typ); } }, label);
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    b.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    b.addEventListener('pointerup', () => apply(typ));
+    return b;
+  };
+
+  function show() {
+    const [s, e] = sel();
+    if (document.activeElement !== t || s === e) return hide();
+    const on = marksIn(current?.marks, t.value.length, s, e);
+    const color = [...on].find(x => x.startsWith('c:')) || 'c';
+    const next = h('div', { class: 'fmt-bar', role: 'toolbar', 'aria-label': tr('Text formatieren') },
+      h('div', { class: 'fmt-row' }, FMT_BUTTONS.map(([typ, label, aria]) => btn('fmt-' + typ, label, aria, typ, typ !== 'n' && on.has(typ)))),
+      h('div', { class: 'fmt-row fmt-colors' }, ['c', ...COLORS.map(c => 'c:' + c)].map(typ =>
+        btn('fmt-dot', '', COLOR_NAMES[typ === 'c' ? 'c' : typ.slice(2)], typ, typ === color))));
+    next.querySelectorAll('.fmt-dot').forEach((d, i) => d.style.setProperty('--dot', i ? `var(--c-${COLORS[i - 1]})` : 'var(--fg)'));
+    if (bar) bar.replaceWith(next); else document.body.append(next);
+    bar = next;
+    // unter der Markierung (darüber liegt das Kopieren/Einsetzen-Menü des Systems); kein Platz → darüber
+    const lh = parseFloat(getComputedStyle(t).lineHeight) || 24;
+    const below = caretTop(t, e) + 10;
+    const menu = document.getElementById('menu')?.getBoundingClientRect();
+    const viewBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
+    const limit = Math.min(viewBottom, menu && menu.top > 0 ? menu.top : viewBottom) - 8;
+    const hgt = bar.offsetHeight;
+    const top = below + hgt <= limit ? below : Math.max(8, caretTop(t, s) - lh - hgt - 8);
+    bar.style.top = `${top}px`;
+  }
+
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(showTimer);
+    if (document.activeElement !== t || t.selectionStart === t.selectionEnd) return hide();
+    showTimer = setTimeout(show, bar ? 0 : 250); // erst wenn die Markierung kurz ruht
+  });
+  t.addEventListener('blur', hide);
+  t.addEventListener('scroll', hide);
 }
