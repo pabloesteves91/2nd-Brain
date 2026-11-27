@@ -479,15 +479,16 @@ function initFormatBar(t) {
     next.querySelectorAll('.fmt-dot').forEach((d, i) => d.style.setProperty('--dot', i ? `var(--c-${COLORS[i - 1]})` : 'var(--fg)'));
     if (bar) bar.replaceWith(next); else document.body.append(next);
     bar = next;
-    // unter der Markierung (darüber liegt das Kopieren/Einsetzen-Menü des Systems); kein Platz → darüber
-    const lh = parseFloat(getComputedStyle(t).lineHeight) || 24;
-    const below = caretTop(t, e) + 10;
+    // fest unten über Menü/Tastatur – das Kopieren/Einsetzen-Menü des Systems sitzt mal über, mal unter der Markierung.
+    // Liegt die Markierung selbst dort unten, kommt die Leiste nach oben.
     const menu = document.getElementById('menu')?.getBoundingClientRect();
     const viewBottom = window.visualViewport ? visualViewport.offsetTop + visualViewport.height : innerHeight;
     const limit = Math.min(viewBottom, menu && menu.top > 0 ? menu.top : viewBottom) - 8;
     const hgt = bar.offsetHeight;
-    const top = below + hgt <= limit ? below : Math.max(8, caretTop(t, s) - lh - hgt - 8);
-    bar.style.top = `${top}px`;
+    const docked = limit - hgt;
+    const atTop = caretTop(t, e) + 6 >= docked;
+    bar.classList.toggle('fmt-top', atTop);
+    bar.style.top = atTop ? '' : `${docked}px`;
   }
 
   document.addEventListener('selectionchange', () => {
@@ -497,4 +498,5 @@ function initFormatBar(t) {
   });
   t.addEventListener('blur', hide);
   t.addEventListener('scroll', hide);
+  window.visualViewport?.addEventListener('resize', () => bar && show()); // Tastatur auf/zu → Leiste mitnehmen
 }

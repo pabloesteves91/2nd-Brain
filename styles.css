@@ -977,3 +977,4 @@ input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):focus-visib
 .draw-tool { flex: 1; padding: 10px 6px; border-radius: 10px; color: var(--muted); font-size: .85rem; }
 .draw-tool[aria-pressed="true"] { background: var(--line); color: var(--fg); font-weight: 600; }
 .draw-tool:disabled { opacity: .4; }
+.fmt-bar.fmt-top { top: calc(env(safe-area-inset-top) + 8px); }
