@@ -7,9 +7,10 @@ import { t } from './i18n.js';
 
 const PEN = 3, ERASER = 26; // Strichbreite in CSS-Pixeln
 
-export function openDraw(onDone) {
+// baseSrc: vorhandenes Bild als Untergrund (nachträglich bearbeiten); neue Striche liegen darüber, Radierer wirkt auch darauf
+export function openDraw(onDone, baseSrc) {
   const strokes = [];        // [{ erase, pts: [[x, y], …] }] – Rückgängig zeichnet alles ohne den letzten Strich neu
-  let tool = 'pen', live = null;
+  let tool = 'pen', live = null, base = null, baseRect = null; // base: Bild, baseRect: [x, y, b, h] in Canvas-Pixeln
 
   const canvas = h('canvas', { class: 'draw-canvas', 'aria-label': t('Zeichenfläche') });
   const ctx = canvas.getContext('2d');
@@ -46,6 +47,7 @@ export function openDraw(onDone) {
   function redraw() {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (base) ctx.drawImage(base, ...baseRect);
     strokes.forEach(line);
     undo.disabled = !strokes.length;
   }
@@ -82,10 +84,13 @@ export function openDraw(onDone) {
     tap();
     // nur den gezeichneten Bereich (mit Rand) speichern – so zeigt das Vorschaubild die ganze Zeichnung
     const pts = strokes.filter(s => !s.erase).flatMap(s => s.pts);
-    if (!pts.length) return close();
-    const pad = 28 * dpr(), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    const x0 = Math.max(0, Math.min(...xs) - pad), y0 = Math.max(0, Math.min(...ys) - pad);
-    const x1 = Math.min(canvas.width, Math.max(...xs) + pad), y1 = Math.min(canvas.height, Math.max(...ys) + pad);
+    const pad = 28 * dpr();
+    // Rand nur um neue Striche – ein vorhandenes Bild zählt ohne Rand dazu (sonst wächst es bei jedem Bearbeiten)
+    const boxes = pts.map(([x, y]) => [x - pad, y - pad, x + pad, y + pad]);
+    if (baseRect) { const [bx, by, bw, bh] = baseRect; boxes.push([bx, by, bx + bw, by + bh]); }
+    if (!boxes.length) return close();
+    const x0 = Math.max(0, Math.min(...boxes.map(b => b[0]))), y0 = Math.max(0, Math.min(...boxes.map(b => b[1])));
+    const x1 = Math.min(canvas.width, Math.max(...boxes.map(b => b[2]))), y1 = Math.min(canvas.height, Math.max(...boxes.map(b => b[3])));
     const out = document.createElement('canvas');
     out.width = Math.round(x1 - x0); out.height = Math.round(y1 - y0);
     out.getContext('2d').drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
@@ -99,5 +104,16 @@ export function openDraw(onDone) {
   canvas.width = Math.round(r.width * (window.devicePixelRatio || 1));
   canvas.height = Math.round(r.height * (window.devicePixelRatio || 1));
   redraw();
+  if (baseSrc) {
+    const img = new Image();
+    img.onload = () => {
+      // eingepasst, nicht vergrössert (gespeichert wurde in Canvas-Pixeln), mittig
+      const s = Math.min(1, (canvas.width - 32) / img.width, (canvas.height - 32) / img.height);
+      const w = img.width * s, hh = img.height * s;
+      base = img; baseRect = [(canvas.width - w) / 2, (canvas.height - hh) / 2, w, hh];
+      redraw();
+    };
+    img.src = baseSrc;
+  }
   return box;
 }

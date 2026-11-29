@@ -448,6 +448,7 @@ export const EN = {
   '„todo“ startet eine Liste zum Abhaken – zweimal Enter beendet sie.': '“todo” starts a checklist – press Return twice to end it.',
   'bild ▾': 'image ▾',
   'Bild wählen': 'Choose image',
+  'bearbeiten': 'edit',
   'Zeichnen': 'Draw',
   'Zeichenfläche': 'Drawing area',
   '✎ Stift': '✎ Pen',

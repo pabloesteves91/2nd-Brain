@@ -164,11 +164,24 @@ async function renderThumbs() {
       await save({ quiet: true });
       renderThumbs();
     };
+    const edit = () => openDraw(file => replaceImage(id, file), src); // Zeichnung (oder Foto) weiterbearbeiten
     el.append(h('div', { class: 'thumb' },
-      thumbImg(src, del),
+      thumbImg(src, del, edit),
       h('button', { type: 'button', 'aria-label': tr('Bild entfernen'), onclick: del }, '×'),
     ));
   }
+}
+
+// Bearbeitetes Bild ersetzt das alte an derselben Stelle
+async function replaceImage(oldId, file) {
+  if (!current) return;
+  const id = await storeImage(file, current.id);
+  const i = current.images.indexOf(oldId);
+  if (i >= 0) current.images[i] = id; else current.images.push(id);
+  await removeImage(oldId);
+  current.dirtyLocal = true;
+  await save({ quiet: true });
+  await renderThumbs();
 }
 
 // „Weglegen“: Notiz speichern, sofort leeres Blatt – ein Abbild der alten Notiz fliegt nach unten weg.

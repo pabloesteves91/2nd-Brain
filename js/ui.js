@@ -80,8 +80,8 @@ export function updateInert() {
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Vorschaubild, das per Tippen/Enter/VoiceOver gross aufgeht.
-export function thumbImg(src, onDelete) {
-  const open = e => { e.stopPropagation(); viewImage(src, onDelete); };
+export function thumbImg(src, onDelete, onEdit) {
+  const open = e => { e.stopPropagation(); viewImage(src, onDelete, onEdit); };
   return h('img', { src, alt: t('Bild'), role: 'button', tabindex: '0', 'aria-label': t('Bild öffnen'), onclick: open,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } } });
 }
@@ -144,7 +144,7 @@ async function saveImage(src) {
 
 // Antippen/Klicken/Esc schliesst; mit onDelete gibt es unten „löschen“.
 // Zoomen: zwei Finger, Doppeltippen, Trackpad-Pinch (⌃/⌘ + Scrollrad); gezoomt mit einem Finger verschieben.
-export function viewImage(src, onDelete) {
+export function viewImage(src, onDelete, onEdit) {
   const img = h('img', { src, alt: t('Bild'), draggable: false });
   let z = 1, x = 0, y = 0, base = null, moved = false, lastTap = 0, tapTimer;
   const pts = new Map();
@@ -165,6 +165,7 @@ export function viewImage(src, onDelete) {
     h('div', { class: 'imgview-bar' },
       h('button', { type: 'button', onclick: () => close() }, t('schliessen')),
       h('button', { type: 'button', onclick: () => saveImage(src) }, t('sichern')),
+      onEdit ? h('button', { type: 'button', onclick: () => { close(); onEdit(); } }, t('bearbeiten')) : null,
       onDelete ? h('button', { type: 'button', class: 'danger', onclick: () => { close(); onDelete(); } }, t('löschen')) : null));
 
   view.addEventListener('pointerdown', e => {
