@@ -464,3 +464,11 @@ cd ~/2nd-Brain && git pull && npm run sync
   > • Reminders also for notes with several #tags (e.g. #app #task)
   > • Taking photos with the camera fixed
   > • Manage your subscription right in the app, safer delete confirmation, no keyboard during the introduction
+
+## Goldenes App-Symbol (Plus)
+
+Plus-Mitglieder wählen unter **… → 2nd Brain Plus → App-Symbol** zwischen „Standard“ und „Gold“.
+`npm run sync` kopiert den Symbol-Satz `AppIcon-Gold` in `Assets.xcassets` und trägt ihn im Projekt als
+Alternativ-Symbol ein – danach in Xcode **Product → Clean Build Folder** (⇧⌘K) und ▶ Run.
+Meldet `npm run sync` „! App-Symbol …“, in Xcode unter Target **App → Build Settings → Alternate App Icon Sets**
+`AppIcon-Gold` eintragen.

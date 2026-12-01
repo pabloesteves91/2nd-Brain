@@ -8,7 +8,7 @@ import { h, toast, askConfirm } from './ui.js';
 import { isNative, isAndroid, biometryAvailable, verifyIdentity, appInfo } from './native.js';
 import { APP_VERSION, SUPPORT_EMAIL, siteUrl } from './config.js';
 import { isPlus, plusKind } from './plus.js';
-import { canBuy, manageSubscriptions, canBackup } from './native.js';
+import { canBuy, manageSubscriptions, canBackup, getAppIcon, setAppIcon, GOLD_ICON } from './native.js';
 import { refreshPurchases } from './plus.js';
 import { t, locale } from './i18n.js';
 
@@ -102,6 +102,28 @@ const openPlusEvt = e => e.currentTarget.dispatchEvent(new CustomEvent('open-plu
 const plusLink = label => h('button', { type: 'button', class: 'link', onclick: openPlusEvt }, label);
 const KIND_TEXT = { monthly: t('Monatsabo'), yearly: t('Jahresabo'), lifetime: t('für immer'), early: t('Geschenk für frühe Nutzer'), gift: t('geschenkt') };
 
+// Plus (iPhone/iPad): Standard- oder goldenes App-Symbol. Zustand liegt bei iOS, darum erst nach Abfrage sichtbar.
+function iconRow() {
+  const box = h('div', { class: 'seg' });
+  const r = row(t('App-Symbol'), box, t('Auf dem Homebildschirm'));
+  r.hidden = true;
+  getAppIcon().then(current => {
+    if (current == null) return;
+    const opts = [['', t('Standard')], [GOLD_ICON, t('Gold')]];
+    const btns = opts.map(([name, label]) => h('button', {
+      type: 'button', class: current === name ? 'on' : '',
+      onclick: async e => {
+        const b = e.currentTarget;
+        try { await setAppIcon(name); btns.forEach(x => x.classList.toggle('on', x === b)); }
+        catch { toast(t('App-Symbol konnte nicht geändert werden.')); }
+      },
+    }, label));
+    box.replaceChildren(...btns);
+    r.hidden = false;
+  });
+  return r;
+}
+
 // Immer sichtbar (in der App mit Store): Plus ansehen bzw. Status.
 function plusSection() {
   if (!canBuy()) return null;
@@ -111,6 +133,7 @@ function plusSection() {
       ? [row(t('Plus aktiv ✓'), (kind === 'monthly' || kind === 'yearly')
         ? h('button', { type: 'button', class: 'link', onclick: async () => { await manageSubscriptions(); refreshPurchases(); } }, t('Abo verwalten')) : null,
       KIND_TEXT[kind]),
+      iconRow(),
       row(t('Plus-Optionen'), plusLink(t('Ansehen')), t('Monat, Jahr oder für immer'))]
       : row(t('Unterstütze 2nd Brain'), plusLink(t('Ansehen')), t('Sync auf allen Geräten und Wochenrückblick')));
 }

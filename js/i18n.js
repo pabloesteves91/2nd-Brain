@@ -475,4 +475,10 @@ export const EN = {
   'Zeichnen: „bild ▾“ → „Zeichnen“ – mit Radierer und Rückgängig': 'Drawing: “image ▾” → “Draw” – with eraser and undo',
   'Text markieren → fett, kursiv, unterstrichen, durchgestrichen oder farbig': 'Select text → bold, italic, underline, strikethrough or colour',
   'Gemeinsame Notizen: Beenden und Verlassen behalten deine Kopie zuverlässig': 'Shared notes: ending and leaving reliably keep your copy',
+  'App-Symbol': 'App icon',
+  'Auf dem Homebildschirm': 'On your Home Screen',
+  'Standard': 'Default',
+  'Gold': 'Gold',
+  'Goldenes Symbol': 'Gold icon',
+  'App-Symbol konnte nicht geändert werden.': 'Couldn’t change the app icon.',
 };

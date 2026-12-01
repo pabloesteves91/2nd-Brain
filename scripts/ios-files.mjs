@@ -1,7 +1,7 @@
 // Kopiert die Swift- und Text-Dateien aus ios-extensions/ über ihre Kopien im Xcode-Projekt (ios/).
 // Xcode hat beim Einrichten Kopien angelegt („Copy items if needed“) – so kommen Updates ohne ⌘A/⌘V an.
 // Überschreibt nur Dateien, die es im Projekt schon gibt; legt nichts an und löscht nichts.
-import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync, mkdirSync, cpSync } from 'node:fs';
 import { join, relative, basename, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +36,7 @@ const stats = { updated: [], same: [], missing: [] };
 for (const file of walk(src)) {
   const name = basename(file);
   if (name.endsWith('.txt') || name.endsWith('.md') || name === 'Info.plist' || name.startsWith('.')) continue; // Vorlagen bleiben manuell
+  if (file.includes('.appiconset')) continue; // Symbole: eigener Schritt unten (Contents.json gibt es in jedem Asset-Ordner)
   const dests = targets.get(key(file));
   if (!dests) { stats.missing.push(relative(src, file)); continue; }
   const data = readFileSync(file);
@@ -69,10 +70,29 @@ if (appPlist) {
   if (plistAdded.length) writeFileSync(appPlist, xml);
 }
 
+// Goldenes App-Symbol (Plus): Symbol-Satz ins Asset-Verzeichnis, als Alternativ-Symbol im Projekt eintragen.
+const ICON_SET = 'AppIcon-Gold';
+const assets = join(ios, 'App', 'App', 'Assets.xcassets');
+const pbx = join(ios, 'App', 'App.xcodeproj', 'project.pbxproj');
+let iconDone = [];
+if (existsSync(assets)) {
+  const from = join(src, 'App', `${ICON_SET}.appiconset`), to = join(assets, `${ICON_SET}.appiconset`);
+  const same = existsSync(to) && readdirSync(from).every(f => existsSync(join(to, f)) && readFileSync(join(from, f)).equals(readFileSync(join(to, f))));
+  if (!same) { mkdirSync(to, { recursive: true }); cpSync(from, to, { recursive: true }); iconDone.push(`${ICON_SET} → Assets.xcassets`); }
+}
+if (existsSync(pbx)) {
+  const before = readFileSync(pbx, 'utf8');
+  const after = before.replace(/^(\s*)ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n(?!\s*ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES)/gm,
+    (m, ind) => `${m}${ind}ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "${ICON_SET}";\n`);
+  if (after !== before) { writeFileSync(pbx, after); iconDone.push('Projekt: Alternativ-Symbol eingetragen'); }
+  if (!after.includes('ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES')) console.log(` ! App-Symbol: in Xcode → Target App → Build Settings → „Alternate App Icon Sets“ = ${ICON_SET} eintragen`);
+}
+
 const list = a => a.map(x => `   · ${x.split(sep).join('/')}`).join('\n');
 console.log(`\nios-files: Xcode-Dateien aus ios-extensions/ aktualisiert`);
 if (stats.updated.length) console.log(` ✓ aktualisiert (${stats.updated.length}):\n${list(stats.updated)}`);
 console.log(` = unverändert: ${stats.same.length}`);
 if (stats.missing.length) console.log(` ! nicht im Xcode-Projekt (dort einmal hinzufügen, siehe IOS.md):\n${list(stats.missing)}`);
 if (plistAdded.length) console.log(` ✓ Info.plist ergänzt: ${plistAdded.join(', ')}`);
-if (stats.updated.length || plistAdded.length) console.log(' → In Xcode: Product → Clean Build Folder (⇧⌘K), dann ▶ Run.\n');
+if (iconDone.length) console.log(` ✓ App-Symbol: ${iconDone.join(', ')}`);
+if (stats.updated.length || plistAdded.length || iconDone.length) console.log(' → In Xcode: Product → Clean Build Folder (⇧⌘K), dann ▶ Run.\n');

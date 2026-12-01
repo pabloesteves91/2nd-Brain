@@ -248,6 +248,16 @@ export async function askReview() {
   try { await plugin('SecondBrainNative')?.requestReview(); } catch { /* ältere App-Version */ }
 }
 
+// App-Symbol (nur iPhone/iPad): '' = Standard, 'AppIcon-Gold' = Plus-Gold
+export const GOLD_ICON = 'AppIcon-Gold';
+export async function getAppIcon() {
+  if (!isNative() || isAndroid()) return null;
+  try { const r = await plugin('SecondBrainNative').getAppIcon(); return r?.supported ? r.name || '' : null; } catch { return null; } // ältere App-Version
+}
+export async function setAppIcon(name) {
+  await plugin('SecondBrainNative').setAppIcon({ name: name || '' });
+}
+
 export const canBackup = () => isNative() && !!C.isPluginAvailable?.('SecondBrainNative');
 export async function saveBackup(json) {
   await plugin('SecondBrainNative').saveBackup({ json, name: `2nd-Brain-${new Date().toISOString().slice(0, 10)}.json` });

@@ -1,7 +1,7 @@
 // Kaufbildschirm „Unterstütze 2nd Brain“. Preise kommen immer von Apple (lokalisiert), nie hart codiert.
 import { h, toast } from './ui.js';
 import { PLUS_IDS, siteUrl, EULA_URL } from './config.js';
-import { storeProducts, buyProduct, restoreStore, isAndroid } from './native.js';
+import { storeProducts, buyProduct, restoreStore, isAndroid, getAppIcon, setAppIcon, GOLD_ICON } from './native.js';
 import { refreshPurchases, isPlus, answered } from './plus.js';
 import { t } from './i18n.js';
 
@@ -61,7 +61,13 @@ export async function openPlus(container, close) {
     try {
       await buyProduct(pick.id, pick.type);
       await refreshPurchases();
-      if (isPlus()) { toast(t('Danke! Plus ist aktiv ❤︎')); close(); return; }
+      if (isPlus()) {
+        close();
+        // einmal anbieten: goldenes App-Symbol (nur iPhone/iPad; später unter Einstellungen → App-Symbol)
+        if ((await getAppIcon()) === '') toast(t('Danke! Plus ist aktiv ❤︎'), t('Goldenes Symbol'), () => setAppIcon(GOLD_ICON).catch(() => {}));
+        else toast(t('Danke! Plus ist aktiv ❤︎'));
+        return;
+      }
     } catch (err) {
       if (!/cancel/i.test(err?.message || '')) toast(t('Kauf nicht möglich: {e}', { e: err?.message || t('Fehler') }));
     }

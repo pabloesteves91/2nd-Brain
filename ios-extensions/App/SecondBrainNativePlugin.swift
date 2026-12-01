@@ -20,6 +20,8 @@ public class SecondBrainNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stopDictation", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveBackup", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getAppIcon", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setAppIcon", returnType: CAPPluginReturnPromise),
     ]
 
     // Spracheingabe
@@ -198,6 +200,29 @@ public class SecondBrainNativePlugin: CAPPlugin, CAPBridgedPlugin {
         speechTask?.cancel()
         speechTask = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    // MARK: App-Symbol (Plus: goldenes Symbol „AppIcon-Gold“)
+
+    @objc func getAppIcon(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve([
+                "name": UIApplication.shared.alternateIconName ?? "",
+                "supported": UIApplication.shared.supportsAlternateIcons,
+            ])
+        }
+    }
+
+    /// name leer/fehlt = Standard-Symbol. iOS zeigt danach selbst kurz eine Meldung.
+    @objc func setAppIcon(_ call: CAPPluginCall) {
+        let name = call.getString("name").flatMap { $0.isEmpty ? nil : $0 }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.supportsAlternateIcons else { return call.reject("unsupported") }
+            if UIApplication.shared.alternateIconName == name { return call.resolve() }
+            UIApplication.shared.setAlternateIconName(name) { error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+            }
+        }
     }
 
     // MARK: Bewertung & Auto-Backup

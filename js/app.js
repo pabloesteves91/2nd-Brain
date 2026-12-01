@@ -6,7 +6,7 @@ import { openSettings } from './settings-view.js';
 import { settings, apply } from './settings.js';
 import { initSync, scheduleSync, syncNow, currentUser } from './sync.js';
 import { isNative, initNative, scheduleReminder, scheduleWeekly, rescheduleTasks, setStatusBar, tap,
-  takePendingAction, readSharedInbox, clearSharedInbox, canDictate } from './native.js';
+  takePendingAction, readSharedInbox, clearSharedInbox, canDictate, getAppIcon, setAppIcon, GOLD_ICON } from './native.js';
 import { storeImage, dataUrlToBlob } from './images.js';
 import { applyTags, adoptCategories } from './tags.js';
 import { toast, updateInert } from './ui.js';
@@ -205,6 +205,8 @@ grantEarlyUsers().then(async () => {
   else if (shouldAskOnStart()) { setSetting('plusAskedAgain', true); open('plus'); }
   else showWhatsNew();
   await refreshPurchases();
+  // Plus vorbei → goldenes App-Symbol zurück auf Standard
+  if (!isPlus() && (await getAppIcon()) === GOLD_ICON) setAppIcon('').catch(() => {});
 });
 document.addEventListener('onboarding-done', () => {
   markSeen(); // neue Nutzer: kein „Was ist neu“
