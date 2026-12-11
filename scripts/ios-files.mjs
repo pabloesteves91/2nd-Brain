@@ -51,6 +51,7 @@ for (const file of walk(src)) {
 const PLIST_KEYS = {
   NSMicrophoneUsageDescription: '\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Um Gesprochenes in Text umzuwandeln.</string>\n',
   NSSpeechRecognitionUsageDescription: '\t<key>NSSpeechRecognitionUsageDescription</key>\n\t<string>Um Gesprochenes in Text umzuwandeln – auf deinem Gerät.</string>\n',
+  NSPhotoLibraryAddUsageDescription: '\t<key>NSPhotoLibraryAddUsageDescription</key>\n\t<string>Um Fotos, die du in 2nd Brain aufnimmst, in deiner Mediathek zu sichern.</string>\n',
   UIFileSharingEnabled: '\t<key>UIFileSharingEnabled</key>\n\t<true/>\n',            // Auto-Backup in der Dateien-App
   LSSupportsOpeningDocumentsInPlace: '\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<true/>\n',
   // Pflicht ab iOS-27-SDK: ohne Szenen-Manifest beendet iOS die App beim Start
@@ -62,6 +63,8 @@ const plistAdded = [];
 if (appPlist) {
   let xml = readFileSync(appPlist, 'utf8');
   for (const [k, snippet] of Object.entries(PLIST_KEYS)) {
+    // leerer Text (z. B. NSPhotoLibraryAddUsageDescription) gilt als fehlend – Xcode meldet ihn sonst
+    xml = xml.replace(new RegExp(`\\s*<key>${k}</key>\\s*<string>\\s*</string>`), '');
     if (xml.includes(`<key>${k}</key>`)) continue;
     const end = xml.lastIndexOf('</dict>');
     if (end < 0) break;
