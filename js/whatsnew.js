@@ -7,9 +7,11 @@ import { isAndroid } from './native.js';
 
 const WHATS_NEW = {
   '2.6': [
-    'Zeichnen: „bild ▾“ → „Zeichnen“ – mit Radierer und Rückgängig',
+    'Zeichnen: „bild ▾“ → „Zeichnen“ – mit Radierer und Rückgängig, später weiter bearbeitbar',
     'Text markieren → fett, kursiv, unterstrichen, durchgestrichen oder farbig',
     'Gemeinsame Notizen: Beenden und Verlassen behalten deine Kopie zuverlässig',
+    'Plus auf iPhone/iPad: goldenes App-Symbol – in den Einstellungen wählbar',
+    'iPhone Duo: nutzt aufgeklappt den ganzen Bildschirm',
   ],
   '2.5': [
     'Plus: Notizen gemeinsam bearbeiten – Teilen → „Gemeinsam bearbeiten“ und Einladungslink senden',
