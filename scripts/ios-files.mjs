@@ -51,7 +51,6 @@ for (const file of walk(src)) {
 const PLIST_KEYS = {
   NSMicrophoneUsageDescription: '\t<key>NSMicrophoneUsageDescription</key>\n\t<string>Um Gesprochenes in Text umzuwandeln.</string>\n',
   NSSpeechRecognitionUsageDescription: '\t<key>NSSpeechRecognitionUsageDescription</key>\n\t<string>Um Gesprochenes in Text umzuwandeln – auf deinem Gerät.</string>\n',
-  UIRequiresFullScreen: '\t<key>UIRequiresFullScreen</key>\n\t<true/>\n',            // iPad: immer im Vollbild öffnen
   UIFileSharingEnabled: '\t<key>UIFileSharingEnabled</key>\n\t<true/>\n',            // Auto-Backup in der Dateien-App
   LSSupportsOpeningDocumentsInPlace: '\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<true/>\n',
   // Pflicht ab iOS-27-SDK: ohne Szenen-Manifest beendet iOS die App beim Start
@@ -69,6 +68,9 @@ if (appPlist) {
     xml = xml.slice(0, end) + snippet.trimEnd() + '\n' + xml.slice(end);
     plistAdded.push(k);
   }
+  // UIRequiresFullScreen (früher fürs iPad) hält die App auf dem aufgeklappten iPhone Duo schmal → entfernen
+  const fs = /\s*<key>UIRequiresFullScreen<\/key>\s*<(true|false)\/>/;
+  if (fs.test(xml)) { xml = xml.replace(fs, ''); plistAdded.push('UIRequiresFullScreen entfernt'); }
   if (plistAdded.length) writeFileSync(appPlist, xml);
 }
 
@@ -95,6 +97,6 @@ console.log(`\nios-files: Xcode-Dateien aus ios-extensions/ aktualisiert`);
 if (stats.updated.length) console.log(` ✓ aktualisiert (${stats.updated.length}):\n${list(stats.updated)}`);
 console.log(` = unverändert: ${stats.same.length}`);
 if (stats.missing.length) console.log(` ! nicht im Xcode-Projekt (dort einmal hinzufügen, siehe IOS.md):\n${list(stats.missing)}`);
-if (plistAdded.length) console.log(` ✓ Info.plist ergänzt: ${plistAdded.join(', ')}`);
+if (plistAdded.length) console.log(` ✓ Info.plist angepasst: ${plistAdded.join(', ')}`);
 if (iconDone.length) console.log(` ✓ App-Symbol: ${iconDone.join(', ')}`);
 if (stats.updated.length || plistAdded.length || iconDone.length) console.log(' → In Xcode: Product → Clean Build Folder (⇧⌘K), dann ▶ Run.\n');

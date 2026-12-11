@@ -370,7 +370,7 @@ cd ~/2nd-Brain && git pull && npm run sync
 
 1. **Firebase-Regeln veröffentlichen (Pflicht für gemeinsame Notizen):** Firebase Console → Firestore → **Regeln** →
    den ganzen Inhalt von `firestore.rules` aus dem Repo einfügen → **Veröffentlichen**.
-2. `cd ~/2nd-Brain && git pull && npm run sync` – trägt u. a. `UIRequiresFullScreen` (iPad im Vollbild) in die
+2. `cd ~/2nd-Brain && git pull && npm run sync` – trägt die nötigen Schlüssel in die
    Info.plist ein. In Xcode Version **2.5**, Build **1**, ⇧⌘K, ▶ Run.
 3. Testen mit zwei Konten (z. B. iPhone + iPad mit verschiedenen Anmeldungen):
    - Notiz → **teilen → Gemeinsam bearbeiten …** (braucht Plus) → Link an das zweite Gerät schicken → dort öffnen,
@@ -487,6 +487,10 @@ Das lässt sich nicht im Code lösen – die App muss mit dem neuen SDK gebaut w
 5. **Product → Archive** → hochladen → TestFlight / App Store. Erst nach diesem Update füllt die App das iPhone Duo aus.
 
 Das Layout passt sich selbst an: Aufgeklappt gilt die iPad-Ansicht (breiter Editor, schwebende Karten).
+
+**App wird beim Aufklappen nicht breiter:** Schuld war `UIRequiresFullScreen` in der Info.plist (hält die App auf
+der Innenfläche schmal). `npm run sync` entfernt den Schlüssel jetzt; danach ⇧⌘K → ▶. „Querformat“ beim iPhone bleibt
+in Xcode aus – auf der Innenfläche des Duo gilt die Sperre ohnehin nicht, normale iPhones bleiben im Hochformat.
 
 **Absturz beim Start mit Xcode 27 (`EXC_BREAKPOINT` in `AppDelegate`):** Ab dem iOS-27-SDK braucht jede App „Szenen“.
 `npm run sync` trägt dafür `UIApplicationSceneManifest` in die Info.plist ein; die Klasse `SceneDelegate` steht in
