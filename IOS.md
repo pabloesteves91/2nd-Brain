@@ -472,3 +472,18 @@ Plus-Mitglieder wählen unter **… → 2nd Brain Plus → App-Symbol** zwischen
 Alternativ-Symbol ein – danach in Xcode **Product → Clean Build Folder** (⇧⌘K) und ▶ Run.
 Meldet `npm run sync` „! App-Symbol …“, in Xcode unter Target **App → Build Settings → Alternate App Icon Sets**
 `AppIcon-Gold` eintragen.
+
+---
+
+# iPhone Duo (aufklappbar): App im Vollbild
+
+Apps, die mit einem älteren SDK gebaut sind, zeigt das iPhone Duo aufgeklappt nur klein mit Rändern („Kompatibilitätsfenster“).
+Das lässt sich nicht im Code lösen – die App muss mit dem neuen SDK gebaut werden:
+
+1. Auf dem Mac **Xcode 27.1** (oder neuer) aus dem App Store installieren und einmal öffnen (Zusatzkomponenten installieren lassen).
+2. `cd ~/2nd-Brain && git pull && npm run sync`
+3. In Xcode: Version gleich lassen oder erhöhen, **Build-Nummer +1**, ⇧⌘K (Clean Build).
+4. Testen: oben als Ziel **iPhone Duo** (Simulator) wählen → ▶ Run. Auf- und zuklappen, hoch und quer drehen.
+5. **Product → Archive** → hochladen → TestFlight / App Store. Erst nach diesem Update füllt die App das iPhone Duo aus.
+
+Das Layout passt sich selbst an: Aufgeklappt gilt die iPad-Ansicht (breiter Editor, schwebende Karten).
