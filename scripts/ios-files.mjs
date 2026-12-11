@@ -54,6 +54,8 @@ const PLIST_KEYS = {
   UIRequiresFullScreen: '\t<key>UIRequiresFullScreen</key>\n\t<true/>\n',            // iPad: immer im Vollbild öffnen
   UIFileSharingEnabled: '\t<key>UIFileSharingEnabled</key>\n\t<true/>\n',            // Auto-Backup in der Dateien-App
   LSSupportsOpeningDocumentsInPlace: '\t<key>LSSupportsOpeningDocumentsInPlace</key>\n\t<true/>\n',
+  // Pflicht ab iOS-27-SDK: ohne Szenen-Manifest beendet iOS die App beim Start
+  UIApplicationSceneManifest: readFileSync(join(src, 'App', 'UIApplicationSceneManifest.plist.txt'), 'utf8'),
   INAlternativeAppNames: readFileSync(join(src, 'App', 'Info-Siri.plist.txt'), 'utf8').replace(/<!--[\s\S]*?-->\s*/, ''),
 };
 const appPlist = [...(targets.get('Info.plist') || [])].find(p => p.split(sep).slice(-3).join('/') === 'App/App/Info.plist');

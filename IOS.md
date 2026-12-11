@@ -487,3 +487,9 @@ Das lässt sich nicht im Code lösen – die App muss mit dem neuen SDK gebaut w
 5. **Product → Archive** → hochladen → TestFlight / App Store. Erst nach diesem Update füllt die App das iPhone Duo aus.
 
 Das Layout passt sich selbst an: Aufgeklappt gilt die iPad-Ansicht (breiter Editor, schwebende Karten).
+
+**Absturz beim Start mit Xcode 27 (`EXC_BREAKPOINT` in `AppDelegate`):** Ab dem iOS-27-SDK braucht jede App „Szenen“.
+`npm run sync` trägt dafür `UIApplicationSceneManifest` in die Info.plist ein; die Klasse `SceneDelegate` steht in
+`MainViewController.swift`. Nach `git pull && npm run sync` → ⇧⌘K → ▶. Auch auf dem **echten iPhone** testen
+(der Simulator zeigt den Fehler nicht immer) und prüfen: Widget „Neuer Gedanke“ öffnet die App, ein geteilter
+Notiz-Link öffnet die Notiz.
