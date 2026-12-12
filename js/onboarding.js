@@ -3,6 +3,8 @@ import { h, updateInert, reducedMotion } from './ui.js';
 import { setSetting } from './settings.js';
 import { focusEditor } from './editor.js';
 import { t, isEn } from './i18n.js';
+import { isAndroid, pinWidget } from './native.js';
+import { widgetPreview, widgetSteps, widgetsAvailable } from './widget-hint.js';
 
 const SLIDES = [
   { img: '01.jpg', title: 'Öffnen. Schreiben. Schliessen.', points: [
@@ -42,15 +44,31 @@ const SLIDES = [
     '?  Diese Einführung findest du unter ··· → Hilfe.'] },
 ];
 
+// Seite „Schneller zu 2nd Brain“: Vorschau des echten Widgets; Android legt es per Tipp an, iOS zeigt die Schritte
+function widgetSlide() {
+  const steps = widgetSteps();
+  const add = isAndroid() ? h('button', { type: 'button', class: 'ob-widget-add', onclick: async () => {
+    if (await pinWidget()) { add.textContent = t('Widget wird hinzugefügt'); add.disabled = true; }
+    else { steps.hidden = false; add.remove(); } // Startbildschirm kann es nicht → Anleitung
+  } }, t('Widget hinzufügen')) : null;
+  if (add) steps.hidden = true;
+  return h('div', { class: 'ob-slide ob-text ob-widget' },
+    h('h2', {}, t('Schneller zu 2nd Brain')),
+    h('p', {}, t('Mit dem Widget auf dem Homebildschirm schreibst du mit einem Tipp – ohne die App zu suchen.')),
+    widgetPreview(), steps, add);
+}
+
 export function showOnboarding() {
   if (document.querySelector('.onboarding')) return;
   document.activeElement?.blur();
-  const track = h('div', { class: 'ob-track' },
-    SLIDES.map(({ img, title, points }) => h('div', { class: 'ob-slide' + (img ? '' : ' ob-text') },
-      img ? h('img', { src: `onboarding/${isEn() ? 'en/' : ''}${img}`, alt: t('Bildschirm: {title}', { title: t(title) }), draggable: false }) : null,
-      h('h2', {}, t(title)),
-      h('ul', {}, points.map(p => h('li', {}, t(p)))))));
-  const dots = h('div', { class: 'ob-dots', 'aria-hidden': 'true' }, SLIDES.map(() => h('i')));
+  const slides = SLIDES.map(({ img, title, points }) => h('div', { class: 'ob-slide' + (img ? '' : ' ob-text') },
+    img ? h('img', { src: `onboarding/${isEn() ? 'en/' : ''}${img}`, alt: t('Bildschirm: {title}', { title: t(title) }), draggable: false }) : null,
+    h('h2', {}, t(title)),
+    h('ul', {}, points.map(p => h('li', {}, t(p))))));
+  // In der App: vor der letzten Seite das Widget anbieten – dann fragt die App später nicht nochmal
+  if (widgetsAvailable()) { setSetting('widgetAsked', true); slides.splice(slides.length - 1, 0, widgetSlide()); }
+  const track = h('div', { class: 'ob-track' }, slides);
+  const dots = h('div', { class: 'ob-dots', 'aria-hidden': 'true' }, slides.map(() => h('i')));
   const next = h('button', { type: 'button', class: 'primary ob-next' }, t('Weiter'));
   const el = h('div', { class: 'onboarding', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Einführung') },
     h('button', { type: 'button', class: 'ob-skip', onclick: () => done() }, t('Überspringen')),
@@ -60,14 +78,14 @@ export function showOnboarding() {
   const update = () => {
     const i = index();
     [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
-    next.textContent = i === SLIDES.length - 1 ? t('Los geht’s') : t('Weiter');
+    next.textContent = i === slides.length - 1 ? t('Los geht’s') : t('Weiter');
   };
   const done = () => { el.remove(); updateInert(); setSetting('onboarded', true); focusEditor(); document.dispatchEvent(new CustomEvent('onboarding-done')); };
 
   track.addEventListener('scroll', update, { passive: true });
   next.addEventListener('click', () => {
     const i = index();
-    if (i >= SLIDES.length - 1) done();
+    if (i >= slides.length - 1) done();
     else track.scrollTo({ left: (i + 1) * track.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
   });
   document.body.append(el);

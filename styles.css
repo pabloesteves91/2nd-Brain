@@ -983,3 +983,8 @@ input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):focus-visib
 /* Widget-Hinweis: kleine Vorschau des Widgets „Schnellaktionen“ */
 .wh-widget { display: block; width: 100%; height: auto; margin: 0 0 14px; border-radius: 6.5%/14%; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
 .wh-steps { padding-left: 20px; margin-top: 0; }
+.ob-widget p { margin: 0 0 18px; color: var(--muted); font-size: 1rem; line-height: 1.45; }
+.ob-widget .wh-widget { max-width: 380px; }
+.ob-widget li { margin: 8px 0; color: var(--fg); }
+.ob-widget-add { margin-top: 10px; padding: 14px; border-radius: 14px; border: 1.5px solid var(--fg); color: var(--fg); background: transparent; font-weight: 600; }
+.ob-slide img.wh-widget { width: 100%; height: auto; aspect-ratio: 680 / 311; max-height: none; object-fit: contain; border: 0; border-radius: 6.5% / 14%; }
