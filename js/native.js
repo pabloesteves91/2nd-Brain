@@ -331,3 +331,8 @@ export async function appInfo() {
   if (!app) return null;
   try { return await app.getInfo(); } catch { return null; }
 }
+
+// Android: Widget „Schnellaktionen“ direkt auf den Startbildschirm legen (Systemfenster). false = nicht möglich.
+export async function pinWidget() {
+  try { return !!(await plugin('SecondBrainNative').pinWidget())?.ok; } catch { return false; }
+}

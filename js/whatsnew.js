@@ -32,12 +32,12 @@ const WHATS_NEW = {
 export const markSeen = () => setSetting('seenVersion', APP_VERSION);
 
 // true, wenn der Dialog gezeigt wurde
-export function showWhatsNew() {
+export function showWhatsNew(onClose) {
   const items = WHATS_NEW[APP_VERSION]?.filter(x => !(isAndroid() && x.startsWith('Siri'))); // Siri nur auf Apple-Geräten
   if (!settings().onboarded || settings().seenVersion === APP_VERSION) return false;
   markSeen();
   if (!items) return false;
-  const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); updateInert(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey, true); updateInert(); onClose?.(); };
   const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   const ok = h('button', { type: 'button', class: 'confirm-ok whatsnew-ok', onclick: close }, t('OK'));
   const box = h('div', { class: 'confirm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'wn-t' },

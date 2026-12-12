@@ -108,6 +108,21 @@ public class SecondBrainNativePlugin extends Plugin {
     }
 
     /** Bild (data-URL) in der Galerie unter „Bilder/2nd Brain“ sichern. */
+    // Widget „Schnellaktionen“ direkt auf den Startbildschirm legen (Android 8+, wenn der Launcher es kann)
+    @PluginMethod
+    public void pinWidget(PluginCall call) {
+        boolean ok = false;
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            android.appwidget.AppWidgetManager mgr = android.appwidget.AppWidgetManager.getInstance(getContext());
+            if (mgr.isRequestPinAppWidgetSupported()) {
+                ok = mgr.requestPinAppWidget(new android.content.ComponentName(getContext(), Widgets.Actions.class), null, null);
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void saveToPhotos(PluginCall call) {
         String raw = call.getString("dataUrl", "");

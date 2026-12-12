@@ -13,6 +13,7 @@ import { toast, updateInert } from './ui.js';
 import { initLock, onAppState } from './lock.js';
 import { showOnboarding } from './onboarding.js';
 import { showWhatsNew, markSeen } from './whatsnew.js';
+import { showWidgetHint } from './widget-hint.js';
 import { autoBackup } from './backup.js';
 import { importShared, ensureName } from './share.js';
 import { joinShared, JOIN_PREFIX } from './shared.js';
@@ -203,7 +204,7 @@ grantEarlyUsers().then(async () => {
   if (!settings().firstUseAt) setSetting('firstUseAt', Date.now());
   if (!settings().onboarded) showOnboarding();
   else if (shouldAskOnStart()) { setSetting('plusAskedAgain', true); open('plus'); }
-  else showWhatsNew();
+  else if (!showWhatsNew(showWidgetHint)) showWidgetHint(); // Widget-Frage direkt nach „Neu in …“, sonst beim nächsten Start
   await refreshPurchases();
   // Plus vorbei → goldenes App-Symbol zurück auf Standard
   if (!isPlus() && (await getAppIcon()) === GOLD_ICON) setAppIcon('').catch(() => {});

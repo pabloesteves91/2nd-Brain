@@ -979,3 +979,7 @@ input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):focus-visib
 .draw-tool[aria-pressed="true"] { background: var(--line); color: var(--fg); font-weight: 600; }
 .draw-tool:disabled { opacity: .4; }
 .fmt-bar.fmt-top { top: calc(env(safe-area-inset-top) + 8px); }
+
+/* Widget-Hinweis: kleine Vorschau des Widgets „Schnellaktionen“ */
+.wh-widget { display: block; width: 100%; height: auto; margin: 0 0 14px; border-radius: 6.5%/14%; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.wh-steps { padding-left: 20px; margin-top: 0; }
