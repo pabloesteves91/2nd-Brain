@@ -1,0 +1,12 @@
+/* Deutsche Siri-Phrasen (Basissprache des Projekts ist Deutsch). ${applicationName} = Name der App. */
+"Neuer Gedanke in ${applicationName}" = "Neuer Gedanke in ${applicationName}";
+"${applicationName} neuer Gedanke" = "${applicationName} neuer Gedanke";
+"Gedanke in ${applicationName} notieren" = "Gedanke in ${applicationName} notieren";
+"Notiz in ${applicationName}" = "Notiz in ${applicationName}";
+"Neue Notiz in ${applicationName}" = "Neue Notiz in ${applicationName}";
+"Eintrag in ${applicationName}" = "Eintrag in ${applicationName}";
+"Neuer Eintrag in ${applicationName}" = "Neuer Eintrag in ${applicationName}";
+"Gedanke für ${applicationName}" = "Gedanke für ${applicationName}";
+"${applicationName} Eintrag" = "${applicationName} Eintrag";
+"Neues Blatt in ${applicationName}" = "Neues Blatt in ${applicationName}";
+"${applicationName} öffnen und schreiben" = "${applicationName} öffnen und schreiben";
