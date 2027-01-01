@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'   # wöchentlich Montag, fängt neue Schwachstellen auch ohne Push
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts   # native Capacitor-Postinstalls im CI nicht nötig
+      - run: npm test
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      # Blockiert nur bei hohen/kritischen Lücken in Produktionspaketen:
+      - run: npm audit --omit=dev --audit-level=high
+      # Zur Info (blockiert nie): alle Lücken inkl. moderate anzeigen
+      - name: Vollständiger Audit-Bericht (nur Info)
+        if: always()
+        run: npm audit --omit=dev || true
+
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm run test:rules
