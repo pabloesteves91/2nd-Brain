@@ -228,7 +228,11 @@ export function openSettings(container) {
       row(t('Alles löschen'), h('button', {
         type: 'button', class: 'danger',
         onclick: async () => {
-          if (!(await askConfirm({ title: t('Alles löschen?'), text: t('Alle Notizen und Bilder auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.'), ok: t('Alles löschen') }))) return;
+          const synced = await db.getMeta('syncUser'); // angemeldet: abmelden, sonst holt der Sync alles zurück
+          const text = t('Alle Notizen und Bilder auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen.')
+            + (synced ? ` ${t('Du wirst dabei abgemeldet; deine Notizen in der Cloud bleiben.')}` : '');
+          if (!(await askConfirm({ title: t('Alles löschen?'), text, ok: t('Alles löschen') }))) return;
+          if (synced) { try { await sync.signOut(); } catch { toast(t('Keine Verbindung – später nochmal versuchen')); return; } }
           await wipeAll();
           location.reload();
         },

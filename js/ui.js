@@ -105,8 +105,8 @@ export function popMenu(anchor, items) {
 }
 
 // Eigene Rückfrage statt confirm() – das Systemfenster erscheint in der iOS-App nicht zuverlässig.
-// Liefert true nur bei Klick auf den roten Knopf; Abbrechen ist vorausgewählt.
-export function askConfirm({ title, text, ok }) {
+// Liefert true nur bei Klick auf den roten Knopf (calm: neutral, nichts geht verloren); Abbrechen ist vorausgewählt.
+export function askConfirm({ title, text, ok, calm }) {
   return new Promise(resolve => {
     const done = v => { box.remove(); document.removeEventListener('keydown', onKey, true); updateInert(); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
@@ -116,7 +116,7 @@ export function askConfirm({ title, text, ok }) {
         h('h2', { id: 'confirm-t' }, title),
         h('p', { id: 'confirm-d' }, text),
         h('div', { class: 'confirm-actions' }, cancel,
-          h('button', { type: 'button', class: 'confirm-ok', onclick: () => done(true) }, ok))));
+          h('button', { type: 'button', class: calm ? 'confirm-ok whatsnew-ok' : 'confirm-ok', onclick: () => done(true) }, ok))));
     document.addEventListener('keydown', onKey, true);
     document.activeElement?.blur();
     document.body.append(box);

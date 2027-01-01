@@ -90,12 +90,15 @@ export async function joinShared(code) {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('signed-out');
   const ref = F.doc(fs, 'shared', sid);
-  try { await F.updateDoc(ref, { members: F.arrayUnion(uid), joinToken: token, [`names.${uid}`]: myEmail(auth), [`display.${uid}`]: myName() }); }
+  try { await F.updateDoc(ref, { members: F.arrayUnion(uid), joinToken: `${uid}_${token}`, [`names.${uid}`]: myEmail(auth), [`display.${uid}`]: myName() }); }
   catch { /* schon Mitglied (z. B. zweites eigenes Gerät) → Regeln lehnen das Beitreten ab; Lesen klappt dann */ }
   const snap = await F.getDoc(ref); // wirft, wenn Code falsch und nicht Mitglied
   await applyRemote(sid, snap.data());
   return (await noteForShared(sid))?.id;
 }
+
+const ENDED = { ended: true, text: '', names: {}, display: {} };
+const withoutMember = (F, uid) => ({ members: F.arrayRemove(uid), [`names.${uid}`]: F.deleteField(), [`display.${uid}`]: F.deleteField() });
 
 // Teilen beenden (Besitzer) bzw. verlassen (Mitglied). Die Notiz bleibt lokal als normale Notiz.
 export async function leaveShared(note) {
@@ -104,13 +107,26 @@ export async function leaveShared(note) {
   const uid = auth.currentUser.uid;
   leaving.add(note.shared_id);
   // Beenden: nur als beendet markieren (nicht löschen) – so sieht jedes Mitglied das sicher, auch später, und behält seine Kopie
-  if (note.shared_owner) await F.updateDoc(ref, { ended: true, text: '' });
+  if (note.shared_owner) await F.updateDoc(ref, ENDED);
   else {
     // zuerst im eigenen Bereich merken – das zweite eigene Gerät weiss dann: verlassen, nicht entfernt → Notiz behalten
     await F.setDoc(F.doc(fs, 'users', uid, 'meta', 'shared'), { left: F.arrayUnion(note.shared_id) }, { merge: true });
-    await F.updateDoc(ref, { members: F.arrayRemove(uid), [`names.${uid}`]: F.deleteField(), [`display.${uid}`]: F.deleteField() });
+    await F.updateDoc(ref, withoutMember(F, uid));
   }
   await detach(note);
+}
+
+// Konto wird gelöscht: eigene geteilte Notizen beenden, fremde verlassen (Name und E-Mail verschwinden dort).
+export async function leaveAllShared() {
+  const { auth, fs, F } = await fbGet();
+  const uid = auth.currentUser.uid;
+  const snap = await F.getDocs(F.query(F.collection(fs, 'shared'), F.where('members', 'array-contains', uid)));
+  for (const d of snap.docs) {
+    leaving.add(d.id);
+    await F.updateDoc(d.ref, d.data().owner === uid ? ENDED : withoutMember(F, uid));
+    const n = await noteForShared(d.id);
+    if (n) await detach(n);
+  }
 }
 
 async function detach(note) {
@@ -222,10 +238,10 @@ export async function sharedMembers(note) {
   return d.members.map(uid => ({ uid, email: d.names?.[uid] || '', name: d.display?.[uid] || '', owner: uid === d.owner, me: uid === me }));
 }
 
-// Besitzer entfernt eine Person
+// Besitzer entfernt eine Person; neuer Einladungscode, damit der alte Link nicht wieder hineinführt
 export async function removeMember(note, uid) {
   const { fs, F } = await fbGet();
-  await F.updateDoc(F.doc(fs, 'shared', note.shared_id), { members: F.arrayRemove(uid), [`names.${uid}`]: F.deleteField(), [`display.${uid}`]: F.deleteField() });
+  await F.updateDoc(F.doc(fs, 'shared', note.shared_id), { ...withoutMember(F, uid), invite: randomToken(), rotated: true });
 }
 
 // Eigenen Anzeigenamen in einer geteilten Notiz ändern

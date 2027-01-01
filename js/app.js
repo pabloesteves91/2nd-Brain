@@ -9,7 +9,7 @@ import { isNative, initNative, scheduleReminder, scheduleWeekly, rescheduleTasks
   takePendingAction, readSharedInbox, clearSharedInbox, canDictate, getAppIcon, setAppIcon, GOLD_ICON } from './native.js';
 import { storeImage, dataUrlToBlob } from './images.js';
 import { applyTags, adoptCategories } from './tags.js';
-import { toast, updateInert } from './ui.js';
+import { toast, updateInert, askConfirm } from './ui.js';
 import { initLock, onAppState } from './lock.js';
 import { showOnboarding } from './onboarding.js';
 import { showWhatsNew, markSeen } from './whatsnew.js';
@@ -245,6 +245,7 @@ async function openShared(code) {
 }
 // Einladung zu einer gemeinsamen Notiz: ohne Konto erst anmelden, danach automatisch beitreten.
 const JOIN_KEY = 'sb.pendingJoin';
+let joining = false;
 async function joinFromLink(code) {
   if (!(await currentUser())) {
     try { localStorage.setItem(JOIN_KEY, code); } catch { /* egal */ }
@@ -258,14 +259,20 @@ async function joinFromLink(code) {
     toast(t('Gemeinsame Notizen gehören zu Plus – danach bist du dabei.'));
     return;
   }
-  if (!(await ensureName())) return;
+  if (joining) return; // „auth-changed“ und „plus-changed“ können gleichzeitig kommen
+  joining = true;
   try {
+    // Erst fragen: Wer den Link geschickt hat, sieht danach Name und E-Mail
+    const ok = await askConfirm({ title: t('Gemeinsamer Notiz beitreten?'), calm: true, ok: t('Beitreten'),
+      text: t('Alle in dieser Notiz sehen deinen Namen und deine E-Mail-Adresse. Tritt nur bei, wenn du die Person kennst.') });
+    if (!ok) { try { localStorage.removeItem(JOIN_KEY); } catch { /* egal */ } return; }
+    if (!(await ensureName())) return;
     const id = await joinShared(code);
     try { localStorage.removeItem(JOIN_KEY); } catch { /* egal */ }
     if (view) close();
     if (id) await openNote(id);
     toast(t('Du bearbeitest diese Notiz jetzt gemeinsam.'));
-  } catch { toast(t('Diese Einladung ist ungültig oder abgelaufen.')); }
+  } catch { toast(t('Diese Einladung ist ungültig oder abgelaufen.')); } finally { joining = false; }
 }
 const pendingJoin = async () => {
   let code = null;

@@ -2,11 +2,12 @@
 // Lokal (IndexedDB) bleibt die Quelle; Firestore ist der Abgleich zwischen Geräten.
 import { FIREBASE_CONFIG, APP_VERSION } from './config.js';
 import { db } from './db.js';
+import { removeImage } from './images.js';
 import { isNative, appleSignIn } from './native.js';
 import { isPlus, setFirebaseGift, grantEarlyAccount } from './plus.js';
 import { t, lang } from './i18n.js';
 import { extractTags, adoptCategories } from './tags.js';
-import { initShared, startShared, stopShared, pushShared } from './shared.js';
+import { initShared, startShared, stopShared, pushShared, leaveAllShared } from './shared.js';
 import { settings, setSetting, DEFAULTS, SYNC_KEYS } from './settings.js';
 
 const V = '10.12.2';
@@ -155,19 +156,20 @@ export async function deleteAccount() {
   const { auth, A, fs, F, st, S } = await load();
   const user = auth.currentUser;
   if (!user) return;
-  const snap = await F.getDocs(F.collection(fs, 'users', user.uid, 'notes'));
-  for (const d of snap.docs) {
-    for (const id of d.data().images || []) {
-      await S.deleteObject(S.ref(st, imagePath(user.uid, id))).catch(() => {});
-    }
-    await F.deleteDoc(d.ref);
-  }
+  while (running) await new Promise(r => setTimeout(r, 200));
+  running = true; // kein Sync währenddessen – er würde Notizen wieder hochladen
   try {
+    await leaveAllShared();
+    const { items } = await S.listAll(S.ref(st, `users/${user.uid}/images`)); // alle, auch von längst gelöschten Notizen
+    for (const item of items) await deleteCloudImage(item);
+    for (const col of ['notes', 'meta']) {
+      for (const d of (await F.getDocs(F.collection(fs, 'users', user.uid, col))).docs) await F.deleteDoc(d.ref);
+    }
     await A.deleteUser(user);
   } catch (err) {
     if (err?.code === 'auth/requires-recent-login') throw new Error(t('Bitte ab- und wieder anmelden und dann erneut löschen.'));
     throw new Error(msg(err));
-  }
+  } finally { running = false; again = false; }
   await db.setMeta('lastPull', 0);
   await db.setMeta('syncUser', null);
 }
@@ -208,6 +210,8 @@ export async function syncNow() {
     setStatus({ state: 'syncing', error: null });
     await push(user.uid);
     const changed = await pull(user.uid);
+    if (await purgeDeleted()) await push(user.uid); // erst nach dem Abholen: ein anderes Gerät könnte neuer sein
+    await emptyImageTrash(user.uid);
     await syncCategories(user.uid);
     setStatus({ state: 'ok', at: new Date().toISOString() });
     if (changed) document.dispatchEvent(new CustomEvent('remote-changed'));
@@ -239,6 +243,7 @@ async function push(uid) {
     for (const n of dirty.slice(i, i + 400)) {
       const row = Object.fromEntries(NOTE_FIELDS.map(k => [k, n[k] ?? null]));
       row.marks = n.marks?.length ? JSON.stringify(n.marks) : null; // Firestore kann keine verschachtelten Listen
+      if (n.deleted && !n.shared_id) Object.assign(row, { text: '', tags: [], marks: null }); // Gelöschtes nicht in der Cloud behalten
       batch.set(F.doc(fs, 'users', uid, 'notes', n.id), { ...row, server_updated_at: F.serverTimestamp() });
     }
     await batch.commit();
@@ -247,6 +252,26 @@ async function push(uid) {
       if (now && now.updated_at === n.updated_at) await db.put('notes', { ...now, dirty: false });
     }
   }
+}
+
+// Gelöschte Notizen endgültig leeren (auch solche aus älteren Versionen). Eine Minute Abstand wegen „Rückgängig“.
+// Geteilte ausgenommen: ein leerer Text würde dort als Änderung für alle gelten.
+async function purgeDeleted() {
+  const old = (await db.all('notes')).filter(n => n.deleted && !n.shared_id && (n.text || n.images?.length)
+    && Date.now() - Date.parse(n.updated_at) > 60000);
+  for (const n of old) {
+    for (const id of n.images || []) await removeImage(id);
+    await db.put('notes', { ...n, text: '', images: [], tags: [], marks: [], dirty: true });
+  }
+  return old.length > 0;
+}
+
+const deleteCloudImage = ref => fb.S.deleteObject(ref).catch(err => { if (err?.code !== 'storage/object-not-found') throw err; });
+
+async function emptyImageTrash(uid) {
+  const ids = (await db.getMeta('imgTrash')) || [];
+  for (const id of ids) await deleteCloudImage(fb.S.ref(fb.st, imagePath(uid, id)));
+  if (ids.length) await db.setMeta('imgTrash', ((await db.getMeta('imgTrash')) || []).filter(id => !ids.includes(id)));
 }
 
 // Eigene Kategorien (#Tags) geräteübergreifend: neuere Liste gewinnt. Ein Gerät, das die Liste noch nie

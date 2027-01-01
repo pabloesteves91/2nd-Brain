@@ -44,7 +44,9 @@ export async function imageUrl(id) {
 
 export async function removeImage(id) {
   if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
+  const rec = await db.get('images', id);
   await db.del('images', id);
+  if (!rec?.dirty) await db.setMeta('imgTrash', [...((await db.getMeta('imgTrash')) || []), id]); // war schon hochgeladen → der Sync löscht es auch in der Cloud
 }
 
 export function blobToDataUrl(blob) {

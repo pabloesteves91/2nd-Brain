@@ -35,11 +35,21 @@ ein möglicher Umgehungsfehler der Biometrie-Prüfung.
   die App läuft auf **Capacitor 7**. Das ist ein getrenntes, grösseres Update (iOS + Android, Xcode +
   Gradle), das auf deinem Rechner getestet werden muss. **Nicht zwischendurch** machen.
 
-### 4. „Entpack-Bombe“ beim Öffnen eines Teilen-Links
-`decodeNote` (`js/share-codec.js`) entpackt den Inhalt eines Links, **bevor** die Länge begrenzt wird.
-Ein absichtlich manipulierter Link könnte beim Öffnen sehr viel Speicher belegen und den Tab/die App
-der empfangenden Person zum Absturz bringen. **Kein Datenverlust, kein fremder Zugriff** – nur ein
-möglicher Absturz. Kleiner Fix möglich: beim Entpacken früh abbrechen, wenn es zu gross wird.
+### 4. Behoben im Januar 2027
+- **„Entpack-Bombe“** in Teilen-Links: Entpacken bricht ab 256 KB ab (`js/share-codec.js`).
+- **Konto löschen** liess Bilder, Einstellungen sowie Name/E-Mail in gemeinsamen Notizen zurück. Jetzt wird
+  alles entfernt; eigene gemeinsame Notizen werden beendet (die anderen behalten ihre Kopie).
+- **Entfernte Personen** kamen mit dem alten Einladungslink zurück. Beim Entfernen wird der Link jetzt erneuert.
+- **Einladungen** werden erst nach Rückfrage angenommen (Name und E-Mail werden für andere sichtbar).
+- **Gelöschte Notizen**: Text und Bilder verschwinden auch aus der Cloud. „Alles löschen“ meldet ab,
+  damit der Sync die Notizen nicht zurückholt.
+
+⚠️ Reihenfolge: **zuerst** `firestore.rules` und `storage.rules` in der Firebase-Konsole veröffentlichen, **dann**
+die neue App-Version. Mit den alten Regeln kann die neue App keiner gemeinsamen Notiz beitreten.
+
+### 5. Noch offen (klein)
+- Das automatische Backup liegt unverschlüsselt in „Dateien“/„Downloads“, auch wenn Face ID aktiv ist.
+- Geschenktes Plus (`plusGifts`) prüft nicht, ob die E-Mail-Adresse bestätigt ist.
 
 ### Was gut ist
 - Firestore- und Storage-Regeln sind streng und mit `tests/rules/rules.test.mjs` getestet
@@ -74,7 +84,8 @@ Projekt: **dnbrain-7dbe3**. Reihenfolge empfohlen.
    - Nur die wirklich genutzten Anmeldearten aktiv lassen (Google, Apple, E-Mail).
 
 5. **Storage – Lebenszyklus** (optional, gegen Altlasten/Kosten)
-   - Regel für verwaiste Bilder erwägen; Bilder gelöschter Konten werden bereits in der App entfernt.
+   - Altlast: Bilder von Konten, die vor der Korrektur (Befund 4) gelöscht wurden, liegen noch unter
+     `users/…/images`. Ordner ohne zugehöriges Konto (Authentication → Users) von Hand löschen.
 
 6. **Regeln nach jeder Änderung testen**
    - Vor dem Veröffentlichen geänderter Regeln lokal `npm run test:rules` laufen lassen.
