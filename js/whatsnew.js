@@ -33,7 +33,7 @@ export const markSeen = () => setSetting('seenVersion', APP_VERSION);
 
 // true, wenn der Dialog gezeigt wurde
 export function showWhatsNew(onClose) {
-  const items = WHATS_NEW[APP_VERSION]?.filter(x => !(isAndroid() && x.startsWith('Siri'))); // Siri nur auf Apple-Geräten
+  const items = WHATS_NEW[APP_VERSION]?.filter(x => !(isAndroid() && /Siri|iPhone|iPad/.test(x))); // Apple-Punkte nicht auf Android
   if (!settings().onboarded || settings().seenVersion === APP_VERSION) return false;
   markSeen();
   if (!items) return false;
