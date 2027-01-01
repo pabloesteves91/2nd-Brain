@@ -31,6 +31,6 @@
     "@capgo/native-purchases": "7.16.2"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.5"
+    "@capacitor/cli": "9.2.1"
   }
 }
