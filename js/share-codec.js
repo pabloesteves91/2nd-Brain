@@ -4,8 +4,22 @@
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
-async function pipe(bytes, stream) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// max begrenzt die Ausgabe: schützt beim Entpacken vor manipulierten Links, die sich riesig aufblähen.
+async function pipe(bytes, stream, max = Infinity) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) { await reader.cancel(); throw new Error('Notiz zu gross'); }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
+  return out;
 }
 
 // { text, category, created_at } → "z…" (komprimiert) oder "p…" (ohne Komprimierung, ältere Geräte)
@@ -18,7 +32,7 @@ export async function encodeNote({ text, category, created_at }) {
 export async function decodeNote(code) {
   const kind = code?.[0];
   let bytes = unb64url(String(code).slice(1));
-  if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
+  if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'), 262144); // 256 KB reichen für eine 20 000-Zeichen-Notiz
   else if (kind !== 'p') throw new Error('Unbekanntes Format');
   const o = JSON.parse(new TextDecoder().decode(bytes));
   if (typeof o?.t !== 'string') throw new Error('Keine Notiz');
